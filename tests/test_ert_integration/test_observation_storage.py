@@ -108,6 +108,7 @@ def test_stored_rft_observations(observation_ensemble: Ensemble) -> None:
 
     assert rows == [
         {
+            "observation_id": "09647c75d6c0a6ee",
             "response_key": "R_A6:2018-01-01:PRESSURE",
             "well": "R_A6",
             "date": "2018-01-01",
@@ -200,6 +201,7 @@ def test_stored_seismic_observations(
 
     assert rows == [
         {
+            "observation_id": "689f05dcc74f9d52",
             "response_key": "seismic_observations",
             "observation_value": pytest.approx(0.42),
             "observation_error": pytest.approx(0.05),
@@ -207,6 +209,7 @@ def test_stored_seismic_observations(
             "north": 6789000.0,
         },
         {
+            "observation_id": "3dea115b49a914cd",
             "response_key": "seismic_observations",
             "observation_value": pytest.approx(0.84),
             "observation_error": pytest.approx(0.10),
