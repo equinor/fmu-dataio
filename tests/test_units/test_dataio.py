@@ -1764,6 +1764,10 @@ def test_file_paths_realization_context(
 
     assert meta["file"]["runpath_relative_path"] == share_location
     assert meta["file"]["relative_path"] == "realization-0/iter-0/" + share_location
+    assert meta["file"]["runpath_relative_path_dir"] == "share/results/maps"
+    assert (
+        meta["file"]["relative_path_dir"] == "realization-0/iter-0/share/results/maps"
+    )
     assert meta["file"]["absolute_path"] == str(runpath_no_dotfmu / share_location)
 
 
@@ -1790,7 +1794,9 @@ def test_file_paths_case_context(
     share_location = "share/results/maps/myname.gri"
 
     assert "runpath_relative_path" not in meta["file"]
+    assert "runpath_relative_path_dir" not in meta["file"]
     assert meta["file"]["relative_path"] == share_location
+    assert meta["file"]["relative_path_dir"] == "share/results/maps"
     assert meta["file"]["absolute_path"] == str(casepath / share_location)
 
 
