@@ -152,6 +152,11 @@ class FileMetadata:
 
         absolute_path = exportroot / share_path
         relative_path = absolute_path.relative_to(casepath or exportroot)
+        runpath_relative_path = (
+            share_path
+            if self.runcontext.fmu_context == FMUContext.realization
+            else None
+        )
 
         checksum, size = compute_md5_and_size(self.objdata)
 
@@ -159,9 +164,11 @@ class FileMetadata:
         return fields.File(
             absolute_path=absolute_path.resolve(),
             relative_path=relative_path,
-            runpath_relative_path=(
-                share_path
-                if self.runcontext.fmu_context == FMUContext.realization
+            relative_path_dir=relative_path.parent,
+            runpath_relative_path=runpath_relative_path,
+            runpath_relative_path_dir=(
+                runpath_relative_path.parent
+                if runpath_relative_path is not None
                 else None
             ),
             checksum_md5=checksum,

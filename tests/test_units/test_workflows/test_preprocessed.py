@@ -101,6 +101,8 @@ def test_export_preprocessed_surfacefile(
     relative_path = PREPROCESSED_SURFACEPATH.replace("preprocessed", "observations")
     absolute_path = runpath_prehook / relative_path
     assert metadata["file"]["relative_path"] == relative_path
+    assert metadata["file"]["relative_path_dir"] == str(Path(relative_path).parent)
+    assert "runpath_relative_path_dir" not in metadata["file"]
     assert metadata["file"]["absolute_path"] == str(absolute_path)
 
     # check that the tracklog contains two events and the last is a "merged" event

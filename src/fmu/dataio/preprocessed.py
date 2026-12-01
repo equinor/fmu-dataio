@@ -173,6 +173,7 @@ class ExportPreprocessedData:
         return File(
             absolute_path=self.casepath / relative_path,
             relative_path=relative_path,
+            relative_path_dir=relative_path.parent,
             checksum_md5=checksum_md5,
             size_bytes=size,
         )

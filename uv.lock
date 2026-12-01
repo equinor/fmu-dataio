@@ -1635,7 +1635,7 @@ docs = ">=3.11.5"
 requires-dist = [
     { name = "coverage", marker = "extra == 'dev'", specifier = ">=4.1" },
     { name = "ert", marker = "extra == 'dev'", specifier = ">=22" },
-    { name = "fmu-datamodels", specifier = "~=0.27.0" },
+    { name = "fmu-datamodels", specifier = "~=0.28.0" },
     { name = "fmu-settings", specifier = ">=0.34.0" },
     { name = "hypothesis", marker = "extra == 'dev'" },
     { name = "jsonschema" },
@@ -1682,14 +1682,14 @@ docs = [
 
 [[package]]
 name = "fmu-datamodels"
-version = "0.27.2"
+version = "0.28.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/03/01/cde9dd3850c759193c02490ee01364607764c74e95f63ebdd7c9c9cb8e27/fmu_datamodels-0.27.2.tar.gz", hash = "sha256:a12ab0473997b5debe2e11f712dde63e48bf6ebc778915dcd29f1f066edf46a9", size = 560039, upload-time = "2026-11-16T08:22:29.792Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3f/bf/032b01249bc2e50e1ccb51b3aa7ea3dad79faaecb8610269ae4ed26fc62c/fmu_datamodels-0.28.0.tar.gz", hash = "sha256:baf2939c611f35f3bb69fe57a3ad606bc099b425d622ec1f6d32440b4b4822b2", size = 575680, upload-time = "2026-12-01T09:07:45.433Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f6/66/de660812c6a18d08fc607707c6ea964ab34e09bc4de8b23218dd80e98297/fmu_datamodels-0.27.2-py3-none-any.whl", hash = "sha256:3e5166f46fdb43c00d294816c3847355c13573f2ba2d4dee1402678525d97c85", size = 69793, upload-time = "2026-11-16T08:22:28.314Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/fb/dee48969a2954f669bbd4d556b3bbc43c61d1fc85cae10c6e79544b75557/fmu_datamodels-0.28.0-py3-none-any.whl", hash = "sha256:427edc4a46b4d2aeeb2c78eb41b71982a7d8ed5d46fe135a79001d8dd26e8565", size = 69898, upload-time = "2026-12-01T09:07:44.002Z" },
 ]
 
 [[package]]
