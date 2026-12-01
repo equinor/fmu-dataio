@@ -114,6 +114,50 @@ should see the workflow appear in the workflows dropdown, and when you run a
 case, you should see case metadata appear in
 `scratch/<field>/<casedir>/share/metadata/fmu_case.yml`.
 
+### Upload simulated responses after simulation
+
+`WF_FMU_POST_SIMULATION` uploads observations and simulated responses after an
+ensemble simulation. It depends on `WF_FMU_PRE_SIMULATION`: the pre-simulation
+workflow must run first to create the case metadata and register the case on Sumo.
+
+```{warning}
+Run `WF_FMU_POST_SIMULATION` only through the FMU Ecosystem, after
+`WF_FMU_PRE_SIMULATION` has completed. Do not add it as a hook in the ERT
+configuration or run it directly from ERT.
+```
+
+The ERT configuration must still define `<SUMO_CASEPATH>` for the FMU Ecosystem
+workflows, for example:
+
+```text
+DEFINE <SUMO_CASEPATH> <SCRATCH>/<USER>/<CASE_DIR>
+```
+
+Once the pre-simulation workflow has completed, the FMU Ecosystem triggers the
+post-simulation workflow after each ensemble simulation. It uploads summary and
+RFT observations and responses for completed realizations in the active
+ensemble; missing or empty tables are skipped. Observations and responses remain
+separate standard-result tables, linked by an integer `observation_id`:
+
+- `observation_id` links observations to their responses. IDs start at 0 and are
+  shared across ensembles and realizations within the same experiment and type.
+  Join tables only for the same experiment and observation type.
+- ERT matches observations to responses and applies its per-realization quality
+  checks. Unmatched and QC-failed responses have a null `response_value` and
+  `is_active` set to false; `qc_error` describes the failure. NaN values are
+  retained as NaN in Parquet and are inactive; JSON has no standard NaN value.
+  `is_active` is per realization, not the
+  final observation status of an ERT update, which can also depend on other
+  realizations and outlier settings.
+- Observations are uploaded once per ensemble. Responses are split into one
+  table per realization, for example `responses_summary--realization-0.parquet`.
+  Summary response times use the observation time; RFT responses include the
+  realization-specific `well_connection_cell`, which can be null outside the grid.
+
+The workflow requires fmu-datamodels with the observation `observation_id`
+fields and version 1.0.0 of the `responses_summary` / `responses_rft`
+standard-result schemas. It uses ERT's matching and update-preparation code and
+requires no arguments or storage configuration.
 
 ## 3. Include a data export job
 
