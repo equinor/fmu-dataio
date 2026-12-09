@@ -8,6 +8,7 @@ from fmu.dataio.exceptions import (
     ValidationError,
 )
 from fmu.dataio.preprocessed import ExportPreprocessedData
+from fmu.dataio.scalar_responses import add_scalar, get_scalars
 
 try:
     from .version import version
@@ -23,5 +24,7 @@ __all__ = [
     "ExportPreprocessedData",
     "InvalidMetadataError",
     "ValidationError",
+    "add_scalar",
+    "get_scalars",
     "read_metadata",
 ]
