@@ -54,7 +54,9 @@ from .ert_config_utils import (
     add_multregt_parameters,
     add_observation_config,
     add_rft_observations,
+    last_workflow_job_run,
     remove_sumo_casepath_definition,
+    run_ert,
 )
 
 if TYPE_CHECKING:
@@ -199,7 +201,8 @@ def test_create_case_metadata_uses_dotfmu_config(
 
 
 def test_create_case_metadata_warns_without_overwriting(
-    fmu_snakeoil_project: Path, monkeypatch: MonkeyPatch
+    fmu_snakeoil_project: Path,
+    monkeypatch: MonkeyPatch,
 ) -> None:
     ert_model_path = fmu_snakeoil_project / "ert/model"
     monkeypatch.chdir(ert_model_path)
@@ -210,18 +213,17 @@ def test_create_case_metadata_warns_without_overwriting(
     share_metadata = fmu_snakeoil_project / "scratch/user/snakeoil/share/metadata"
     fmu_case_yml = share_metadata / "fmu_case.yml"
 
-    with patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]):
-        ert.__main__.main()
+    run_ert(ert_config_path)
 
     assert fmu_case_yml.exists()
     with open(fmu_case_yml, encoding="utf-8") as f:
         first_run = yaml.safe_load(f)
 
-    with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
-        pytest.warns(UserWarning, match="Using existing case metadata from casepath:"),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    assert (
+        "Using existing case metadata from casepath:"
+        in last_workflow_job_run(ert_config_path, "WF_CREATE_CASE_METADATA").stderr
+    )
 
     ls_share_metadata = os.listdir(share_metadata)
     assert ls_share_metadata == ["fmu_case.yml"]
@@ -448,7 +450,8 @@ def test_create_case_metadata_uses_casepath_argument_when_sumo_casepath_missing(
 
 
 def test_create_case_metadata_deprecated_arguments_warn(
-    fmu_snakeoil_project: Path, monkeypatch: MonkeyPatch
+    fmu_snakeoil_project: Path,
+    monkeypatch: MonkeyPatch,
 ) -> None:
     """Test that deprecated arguments issue warnings."""
 
@@ -462,20 +465,18 @@ def test_create_case_metadata_deprecated_arguments_warn(
         extra_args="<CONFIG_PATH> <CASE_DIR> '--sumo_env' prod ",
     )
 
-    with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
-        pytest.warns(FutureWarning, match="case path as argument is deprecated"),
-        pytest.warns(
-            FutureWarning, match="The argument 'ert_config_path' is deprecated"
-        ),
-        pytest.warns(FutureWarning, match="The argument 'ert_casename' is deprecated"),
-        pytest.warns(FutureWarning, match="'--sumo_env' is deprecated"),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+
+    warnings = last_workflow_job_run(ert_config_path, "WF_CREATE_CASE_METADATA").stderr
+    assert "case path as argument is deprecated" in warnings
+    assert "The argument 'ert_config_path' is deprecated" in warnings
+    assert "The argument 'ert_casename' is deprecated" in warnings
+    assert "'--sumo_env' is deprecated" in warnings
 
 
 def test_create_case_metadata_prefers_sumo_casepath_over_casepath_argument(
-    fmu_snakeoil_project: Path, monkeypatch: MonkeyPatch
+    fmu_snakeoil_project: Path,
+    monkeypatch: MonkeyPatch,
 ) -> None:
     """When both are provided, <SUMO_CASEPATH> takes precedence over casepath."""
 
@@ -493,11 +494,12 @@ def test_create_case_metadata_prefers_sumo_casepath_over_casepath_argument(
 
     add_create_case_workflow(ert_config_path, casepath=str(another_casepath))
 
-    with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
-        pytest.warns(FutureWarning, match="read from the <SUMO_CASEPATH> variable"),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+
+    assert (
+        "read from the <SUMO_CASEPATH> variable"
+        in last_workflow_job_run(ert_config_path, "WF_CREATE_CASE_METADATA").stderr
+    )
 
     assert expected_fmu_case_yml.exists()
     assert not conflicting_fmu_case_yml.exists()

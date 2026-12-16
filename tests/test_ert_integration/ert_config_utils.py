@@ -1,9 +1,18 @@
 from __future__ import annotations
 
+import sys
+import warnings
 from pathlib import Path
 from textwrap import dedent
+from typing import TYPE_CHECKING, TextIO
+from unittest.mock import patch
 
+import ert.__main__
 import pandas as pd
+from ert.storage import open_storage
+
+if TYPE_CHECKING:
+    from ert.run_models.event import WorkflowEvent
 
 
 def remove_sumo_casepath_definition(ert_config_path: Path) -> None:
@@ -206,3 +215,50 @@ def add_seismic_observations(ert_config_path: Path) -> None:
     )
     with open(ert_config_path.parent / "observations", "a") as f:
         f.write(obs_config)
+
+
+def _print_warning_to_stderr(
+    message: Warning | str,
+    category: type[Warning],
+    filename: str,
+    lineno: int,
+    file: TextIO | None = None,
+    line: str | None = None,
+) -> None:
+    sys.stderr.write(warnings.formatwarning(message, category, filename, lineno, line))
+
+
+def run_ert(ert_config_path: Path) -> None:
+    """Runs Ert on the config in test_run mode.
+
+    Warnings are printed to stderr, as in a standalone Ert process, rather than
+    recorded by pytest.
+    """
+    with (
+        patch(
+            "sys.argv",
+            ["ert", "test_run", str(ert_config_path), "--disable-monitoring"],
+        ),
+        patch("warnings.showwarning", _print_warning_to_stderr),
+    ):
+        ert.__main__.main()
+
+
+def last_workflow_job_run(ert_config_path: Path, job_name: str) -> WorkflowEvent:
+    """The last run of a workflow job, as recorded in the Ert storage."""
+    from ert.run_models.event import WorkflowEvent
+
+    with open_storage(ert_config_path.parent / "storage", mode="r") as storage:
+        runs = sorted(
+            (
+                event
+                for experiment in storage.experiments
+                if experiment.workflow_events_path.exists()
+                for line in experiment.workflow_events_path.read_text().splitlines()
+                if (event := WorkflowEvent.model_validate_json(line)).job_name
+                == job_name
+            ),
+            key=lambda event: event.timestamp,
+        )
+    assert runs, f"Ert did not run the workflow job {job_name}"
+    return runs[-1]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import getpass
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -19,7 +20,9 @@ from fmu.dataio._workflows.copy_preprocessed import (
 from .ert_config_utils import (
     add_copy_preprocessed_workflow,
     add_create_case_workflow,
+    last_workflow_job_run,
     remove_sumo_casepath_definition,
+    run_ert,
 )
 
 if TYPE_CHECKING:
@@ -150,15 +153,13 @@ def test_deprecated_path_arguments_warn_and_are_ignored(
         legacy_arguments=(str(legacy_casepath), str(legacy_config_path)),
     )
 
-    mocker.patch(
-        "sys.argv",
-        ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-    )
-    with (
-        pytest.warns(FutureWarning, match="case path as argument is deprecated"),
-        pytest.warns(FutureWarning, match="'ert_config_path' is deprecated"),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+
+    stderr = last_workflow_job_run(
+        ert_config_path, "WF_COPY_PREPROCESSED_DATAIO"
+    ).stderr
+    assert "case path as argument is deprecated" in stderr
+    assert "'ert_config_path' is deprecated" in stderr
 
     expected_file = (
         fmu_snakeoil_project
@@ -226,7 +227,6 @@ def test_copy_preprocessed_no_casemeta(
     mocker: MockerFixture,
     drogon_global_config: dict[str, Any],
     regsurf: xtgeo.RegularSurface,
-    capsys: CaptureFixture[str],
 ) -> None:
     """Test that an error is written to stderr if no case metadata can be found."""
 
@@ -239,15 +239,12 @@ def test_copy_preprocessed_no_casemeta(
 
     add_copy_preprocessed_workflow(ert_config_path)
 
-    mocker.patch(
-        "sys.argv",
-        ["ert", "test_run", "snakeoil.ert"],
-    )
-    with pytest.warns(UserWarning, match="metadata"):
-        ert.__main__.main()
+    run_ert(ert_config_path)
 
-    _stdout, stderr = capsys.readouterr()
-    assert "ValueError: Could not detect valid case metadata" in stderr
+    copy_run = last_workflow_job_run(ert_config_path, "WF_COPY_PREPROCESSED_DATAIO")
+    assert copy_run.status == "failed"
+    assert "UserWarning" in copy_run.stderr
+    assert "ValueError: Could not detect valid case metadata" in copy_run.stderr
 
 
 def test_copy_preprocessed_no_preprocessed_files(
@@ -331,13 +328,12 @@ def test_copy_preprocessed_no_preprocessed_meta(
     add_create_case_workflow(ert_config_path)
     add_copy_preprocessed_workflow(ert_config_path)
 
-    mocker.patch(
-        "sys.argv",
-        ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-    )
+    run_ert(ert_config_path)
 
-    with pytest.warns(UserWarning, match=r"will be copied.+but without metadata"):
-        ert.__main__.main()
+    assert re.search(
+        r"will be copied.+but without metadata",
+        last_workflow_job_run(ert_config_path, "WF_COPY_PREPROCESSED_DATAIO").stderr,
+    )
 
     observations_folder = (
         fmu_snakeoil_project / "scratch/user/snakeoil/share/observations"
@@ -350,7 +346,9 @@ def test_copy_preprocessed_no_preprocessed_meta(
 
 
 def test_deprecation_warning_global_variables(
-    fmu_snakeoil_project: Path, monkeypatch: MonkeyPatch, mocker: MockerFixture
+    fmu_snakeoil_project: Path,
+    monkeypatch: MonkeyPatch,
+    mocker: MockerFixture,
 ) -> None:
     """Test that deprecation warning is issued if global variables path is input"""
 
@@ -363,10 +361,9 @@ def test_deprecation_warning_global_variables(
         ert_config_path, extra_args="'--global_variables_path' dummypath"
     )
 
-    mocker.patch(
-        "sys.argv",
-        ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-    )
+    run_ert(ert_config_path)
 
-    with pytest.warns(FutureWarning, match="no longer needed"):
-        ert.__main__.main()
+    assert (
+        "no longer needed"
+        in last_workflow_job_run(ert_config_path, "WF_COPY_PREPROCESSED_DATAIO").stderr
+    )
