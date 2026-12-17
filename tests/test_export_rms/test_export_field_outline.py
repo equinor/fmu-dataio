@@ -12,6 +12,7 @@ import jsonschema
 import numpy as np
 import pyarrow.parquet as pq
 import pytest
+import yaml
 from fmu.datamodels.standard_results.enums import StandardResultName
 from fmu.datamodels.standard_results.field_outline import (
     FieldOutlineResult,
@@ -20,6 +21,7 @@ from fmu.datamodels.standard_results.field_outline import (
 from pytest import MonkeyPatch
 
 from fmu import dataio
+from fmu.dataio._global_config import RELATIVE_GLOBAL_VARIABLES_PATH
 from fmu.dataio._logging import null_logger
 
 if TYPE_CHECKING:
@@ -116,6 +118,36 @@ def test_public_export_function(
         metadata["data"]["standard_result"]["name"] == StandardResultName.field_outline
     )
     assert metadata["data"]["format"] == "parquet"
+
+
+@pytest.mark.usefixtures("inside_rms_interactive")
+def test_public_export_honors_restricted_config_classification(
+    mock_project_variable: MagicMock,
+    rmssetup_with_fmuconfig: Path,
+    monkeypatch: MonkeyPatch,
+    mock_export_class: _ExportFieldOutline,
+) -> None:
+    """Test that restricted classification in config is reflected in metadata."""
+
+    from fmu.dataio.export.rms import export_field_outline
+
+    monkeypatch.chdir(rmssetup_with_fmuconfig)
+    global_config_path = rmssetup_with_fmuconfig / RELATIVE_GLOBAL_VARIABLES_PATH
+
+    with global_config_path.open(encoding="utf-8") as stream:
+        global_config = yaml.safe_load(stream)
+
+    # set the classification to restricted
+    assert global_config["access"]["classification"] == "internal"
+    global_config["access"]["classification"] = "restricted"
+
+    with global_config_path.open("w", encoding="utf-8") as stream:
+        yaml.safe_dump(global_config, stream)
+
+    out = export_field_outline(mock_project_variable)
+
+    metadata = dataio.read_metadata(out.items[0].absolute_path)
+    assert metadata["access"]["classification"] == "restricted"
 
 
 @pytest.mark.usefixtures("inside_rms_interactive")

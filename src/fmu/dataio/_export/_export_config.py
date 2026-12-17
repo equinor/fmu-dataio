@@ -439,6 +439,19 @@ class ExportConfigBuilder:
             fmu_context=fmu_context,
         )
 
+    def _resolve_standard_result_classification(self) -> Classification:
+        """Resolve classification for standard results.
+
+        If config sets classification to 'restricted', override the default
+        standard result classification.
+        """
+        if (
+            self._config is not None
+            and self._config.access.classification == Classification.restricted
+        ):
+            return Classification.restricted
+        return self._classification
+
     def standard_result(self, name: StandardResultName) -> ExportConfigBuilder:
         """Set standard result."""
         self._standard_result = StandardResultAdapter.validate_python({"name": name})
@@ -467,6 +480,9 @@ class ExportConfigBuilder:
 
         if self._fmu_dir is None:
             self._fmu_dir = _resolve_fmu_dir()
+
+        if self._standard_result is not None:
+            self._classification = self._resolve_standard_result_classification()
 
         return ExportConfig(
             content=self._content,
