@@ -7,9 +7,21 @@ from textwrap import dedent
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import ert.shared
 import pytest
 from fmu.settings._drogon import create_drogon_fmu_dir
+from packaging.version import Version
 from pytest import MonkeyPatch
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Skips the Ert integration tests with Ert older than 26 (Python 3.11)."""
+    if not 0 < Version(ert.shared.__version__).major < 26:
+        return
+    skip_old_ert = pytest.mark.skip(reason="The Ert integration tests require Ert 26+")
+    for item in items:
+        if item.path.is_relative_to(Path(__file__).parent):
+            item.add_marker(skip_old_ert)
 
 
 @pytest.fixture

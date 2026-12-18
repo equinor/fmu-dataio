@@ -14,6 +14,8 @@ from pytest import MonkeyPatch
 from .ert_config_utils import (
     add_create_case_workflow,
     add_export_a_surface_forward_model,
+    last_workflow_job_run,
+    run_ert,
 )
 
 if TYPE_CHECKING:
@@ -69,7 +71,9 @@ def test_simple_export_ert_environment_variables(snakeoil_export_surface: Path) 
 
 
 def test_snakeoil_wf_case_metadata_includes_config_user_and_casename(
-    fmu_snakeoil_project: Path, monkeypatch: MonkeyPatch, mocker: MockerFixture
+    fmu_snakeoil_project: Path,
+    monkeypatch: MonkeyPatch,
+    mocker: MockerFixture,
 ) -> None:
     """If 'ert_config_path', 'ert_username', and 'ert_casename'
     arguments are given, warnings are raised.
@@ -88,17 +92,13 @@ def test_snakeoil_wf_case_metadata_includes_config_user_and_casename(
         "<USER>",  # ert_user (now deprecated)
     )
 
-    mocker.patch(
-        "sys.argv",
-        ["ert", "ensemble_experiment", "snakeoil.ert", "--disable-monitoring"],
-    )
-    with (
-        pytest.warns(FutureWarning, match="case path as argument is deprecated"),
-        pytest.warns(FutureWarning, match="'ert_config_path' is deprecated"),
-        pytest.warns(FutureWarning, match="'ert_casename' is deprecated"),
-        pytest.warns(FutureWarning, match="'ert_username' is deprecated"),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+
+    stderr = last_workflow_job_run(ert_config_path, "WF_CREATE_CASE_METADATA").stderr
+    assert "case path as argument is deprecated" in stderr
+    assert "'ert_config_path' is deprecated" in stderr
+    assert "'ert_casename' is deprecated" in stderr
+    assert "'ert_username' is deprecated" in stderr
 
     fmu_case_yml = (
         fmu_snakeoil_project / "scratch/user/snakeoil/share/metadata/fmu_case.yml"
