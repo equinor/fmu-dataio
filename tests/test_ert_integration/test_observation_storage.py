@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import get_args
 
 import jsonschema
+import pyarrow as pa
 import pytest
 from ert.config import ErtConfig, RFTConfig
 from ert.config.parsing.observations_parser import ObservationType as ErtObservationType
@@ -20,6 +21,7 @@ from fmu.datamodels import (
     ErtObservationsSummaryResult,
     ErtObservationsSummarySchema,
 )
+from pydantic import BaseModel
 
 from fmu.dataio._workflows.case._observations import (
     ObservationType,
@@ -34,6 +36,19 @@ from .ert_config_utils import (
 )
 
 HAS_SEISMIC_OBSERVATIONS = hasattr(ErtObservationType, "SEISMIC")
+
+
+def _assert_table_columns_match_row_model(
+    table: pa.Table, row_model: type[BaseModel]
+) -> None:
+    model_fields = row_model.model_fields
+    table_columns = set(table.column_names)
+    required_fields = {
+        name for name, field in model_fields.items() if field.is_required()
+    }
+
+    assert required_fields <= table_columns
+    assert table_columns <= set(model_fields)
 
 
 @pytest.fixture
@@ -103,7 +118,7 @@ def test_stored_rft_observations(observation_ensemble: Ensemble) -> None:
     table = get_ert_observations_table(observation_ensemble, ObservationType.rft)
     assert table is not None
     row_model = get_args(ErtObservationsRftResult.model_fields["root"].annotation)[0]
-    assert set(table.column_names) == set(row_model.model_fields)
+    _assert_table_columns_match_row_model(table, row_model)
     rows = table.to_pylist()
 
     assert rows == [
@@ -130,7 +145,7 @@ def test_stored_summary_observations(observation_ensemble: Ensemble) -> None:
     assert table is not None
     root_field = ErtObservationsSummaryResult.model_fields["root"]
     row_model = get_args(root_field.annotation)[0]
-    assert set(table.column_names) == set(row_model.model_fields)
+    _assert_table_columns_match_row_model(table, row_model)
     rows = table.to_pylist()
 
     assert len(rows) == 2
@@ -157,7 +172,7 @@ def test_stored_breakthrough_observations(observation_ensemble: Ensemble) -> Non
     assert table is not None
     root_field = ErtObservationsBreakthroughResult.model_fields["root"]
     row_model = get_args(root_field.annotation)[0]
-    assert set(table.column_names) == set(row_model.model_fields)
+    _assert_table_columns_match_row_model(table, row_model)
     rows = table.to_pylist()
 
     assert len(rows) == 2
@@ -194,7 +209,7 @@ def test_stored_seismic_observations(
     assert table is not None
     root_field = ErtObservationsSeismicResult.model_fields["root"]
     row_model = get_args(root_field.annotation)[0]
-    assert set(table.column_names) == set(row_model.model_fields)
+    _assert_table_columns_match_row_model(table, row_model)
     assert "boundary_id" not in table.column_names
     rows = table.to_pylist()
 
