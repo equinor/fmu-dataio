@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 import warnings
 from pathlib import Path
@@ -9,7 +10,12 @@ from unittest.mock import patch
 
 import ert.__main__
 import pandas as pd
+from ert.config import ErtConfig
+from ert.plugins import get_site_plugins
+from ert.runpaths import Runpaths
 from ert.storage import open_storage
+
+from fmu.dataio._workflows.case.main import WfExportCaseMetadata
 
 if TYPE_CHECKING:
     from ert.run_models.event import WorkflowEvent
@@ -262,3 +268,27 @@ def last_workflow_job_run(ert_config_path: Path, job_name: str) -> WorkflowEvent
         )
     assert runs, f"Ert did not run the workflow job {job_name}"
     return runs[-1]
+
+
+def run_case_metadata_job(
+    ert_config_path: Path, args: list[str], with_ert_env: bool = False
+) -> None:
+    """Runs the WF_CREATE_CASE_METADATA job in this process, on the latest ensemble
+    in the Ert storage."""
+    ert_config = ErtConfig.with_plugins(get_site_plugins()).from_file(
+        str(ert_config_path)
+    )
+    storage_path = ert_config_path.parent / ert_config.ens_path
+    with open_storage(storage_path, mode="r") as storage:
+        ensemble = max(storage.ensembles, key=lambda ens: ens.started_at)
+        ert_env = (
+            {
+                "_ERT_EXPERIMENT_ID": str(ensemble.experiment_id),
+                "_ERT_ENSEMBLE_ID": str(ensemble.id),
+                "_ERT_SIMULATION_MODE": "test_run",
+            }
+            if with_ert_env
+            else {}
+        )
+        with patch.dict(os.environ, ert_env):
+            WfExportCaseMetadata().run(args, ensemble, Runpaths.from_config(ert_config))

@@ -56,6 +56,7 @@ from .ert_config_utils import (
     add_rft_observations,
     last_workflow_job_run,
     remove_sumo_casepath_definition,
+    run_case_metadata_job,
     run_ert,
 )
 
@@ -515,12 +516,10 @@ def test_create_case_metadata_enable_mocked_sumo(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
-    with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    run_case_metadata_job(ert_config_path, ["--sumo"])
 
     # Verifies case.register() was run
     with open("sumo_case_id", encoding="utf-8") as f:
@@ -538,14 +537,14 @@ def test_create_case_metadata_sumo_env_dev_input_fails(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True, extra_args="'--sumo_env' dev")
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
         pytest.warns(FutureWarning, match="'--sumo_env' is deprecated"),
-        pytest.raises(SystemExit, match=" Setting sumo environment through argument"),
+        pytest.raises(ValueError, match="Setting sumo environment through argument"),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo", "--sumo_env", "dev"])
 
 
 def test_create_case_metadata_sumo_env_reads_from_environment(
@@ -562,10 +561,10 @@ def test_create_case_metadata_sumo_env_reads_from_environment(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
-    with patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    run_case_metadata_job(ert_config_path, ["--sumo"])
 
     mock_sumo_uploader["SumoConnection"].assert_called()
     assert mock_sumo_uploader["SumoConnection"].call_args.args == ((sumo_env,))
@@ -583,10 +582,10 @@ def test_create_case_metadata_sumo_env_defaults_to_prod(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
-    with patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    run_case_metadata_job(ert_config_path, ["--sumo"])
 
     # should default to prod when not set
     mock_sumo_uploader["SumoConnection"].assert_called()
@@ -608,13 +607,13 @@ def test_create_case_metadata_sumo_env_input_is_ignored(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True, extra_args="'--sumo_env' prod")
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
         pytest.warns(FutureWarning, match="'--sumo_env' is deprecated"),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo", "--sumo_env", "prod"])
 
     mock_sumo_uploader["SumoConnection"].assert_called()
     assert mock_sumo_uploader["SumoConnection"].call_args.args == ((sumo_env_expected,))
@@ -632,7 +631,7 @@ def test_create_case_metadata_collects_ert_parameters_as_expected(
     add_globvar_parameters(ert_config_path)
     add_multregt_parameters(ert_config_path)
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
     scalars_and_config = []
 
@@ -648,8 +647,8 @@ def test_create_case_metadata_collects_ert_parameters_as_expected(
         scalars_and_config.append(ensemble.load_scalars())
         scalars_and_config.append(ensemble.experiment.parameter_configuration)
 
+    run_ert(ert_config_path)
     with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
             spec=SumoUploaderInterface,
@@ -659,7 +658,7 @@ def test_create_case_metadata_collects_ert_parameters_as_expected(
             side_effect=capture_params,
         ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
     assert len(scalars_and_config) == 2
     scalars, config_dict = scalars_and_config
@@ -878,16 +877,14 @@ def test_create_case_metadata_expects_parameters_standard_result_integration(
     add_design_matrix(ert_config_path)
     add_globvar_parameters(ert_config_path)
     add_multregt_parameters(ert_config_path)
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
-    with (
-        patch("sys.argv", ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"]),
-        patch(
-            "fmu.dataio._workflows.case.main.SumoUploaderInterface",
-            spec=SumoUploaderInterface,
-        ) as mock_uploader_interface,
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    with patch(
+        "fmu.dataio._workflows.case.main.SumoUploaderInterface",
+        spec=SumoUploaderInterface,
+    ) as mock_uploader_interface:
+        run_case_metadata_job(ert_config_path, ["--sumo"], with_ert_env=True)
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -967,7 +964,7 @@ def test_create_case_metadata_collects_rft_observations_as_expected(
     add_observation_config(ert_config_path)
     add_rft_observations(ert_config_path)
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
     captured_tables = {}
 
@@ -982,6 +979,7 @@ def test_create_case_metadata_collects_rft_observations_as_expected(
         captured_tables[obs_type] = df
         return df
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
@@ -991,12 +989,8 @@ def test_create_case_metadata_collects_rft_observations_as_expected(
             "fmu.dataio._workflows.case.main.get_ert_observations_table",
             side_effect=capture_observation_tables,
         ),
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1028,7 +1022,7 @@ def test_create_case_metadata_with_no_observations(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
     captured_tables = {}
 
@@ -1041,6 +1035,7 @@ def test_create_case_metadata_with_no_observations(
         captured_tables[obs_type] = df
         return df
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
@@ -1050,12 +1045,8 @@ def test_create_case_metadata_with_no_observations(
             "fmu.dataio._workflows.case.main.get_ert_observations_table",
             side_effect=capture_observation_tables,
         ),
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1081,19 +1072,14 @@ def test_create_case_metadata_uploads_wellbore_mappings(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
-    with (
-        patch(
-            "fmu.dataio._workflows.case.main.SumoUploaderInterface",
-            spec=SumoUploaderInterface,
-        ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    with patch(
+        "fmu.dataio._workflows.case.main.SumoUploaderInterface",
+        spec=SumoUploaderInterface,
+    ) as mock_uploader_interface:
+        run_case_metadata_job(ert_config_path, ["--sumo"], with_ert_env=True)
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1161,19 +1147,16 @@ def test_create_case_metadata_without_wellbore_mappings(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
             spec=SumoUploaderInterface,
         ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1192,19 +1175,16 @@ def test_create_case_metadata_dotfmu_without_wellbore_mappings(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
             spec=SumoUploaderInterface,
         ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1229,19 +1209,14 @@ def test_create_case_metadata_uploads_stratigraphy_mappings(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
-    with (
-        patch(
-            "fmu.dataio._workflows.case.main.SumoUploaderInterface",
-            spec=SumoUploaderInterface,
-        ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
-    ):
-        ert.__main__.main()
+    run_ert(ert_config_path)
+    with patch(
+        "fmu.dataio._workflows.case.main.SumoUploaderInterface",
+        spec=SumoUploaderInterface,
+    ) as mock_uploader_interface:
+        run_case_metadata_job(ert_config_path, ["--sumo"], with_ert_env=True)
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1308,19 +1283,16 @@ def test_create_case_metadata_uploads_model_stratigraphy(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
             spec=SumoUploaderInterface,
         ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         queue_table = mock_uploader_interface.from_new_case.return_value.queue_table
         queued_tables = {
@@ -1359,19 +1331,16 @@ def test_create_case_metadata_without_stratigraphy_mappings(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
             spec=SumoUploaderInterface,
         ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
@@ -1390,19 +1359,16 @@ def test_create_case_metadata_dotfmu_without_stratigraphy_mappings(
     monkeypatch.chdir(ert_model_path)
     ert_config_path = ert_model_path / "snakeoil.ert"
 
-    add_create_case_workflow(ert_config_path, sumo=True)
+    add_create_case_workflow(ert_config_path)
 
+    run_ert(ert_config_path)
     with (
         patch(
             "fmu.dataio._workflows.case.main.SumoUploaderInterface",
             spec=SumoUploaderInterface,
         ) as mock_uploader_interface,
-        patch(
-            "sys.argv",
-            ["ert", "test_run", "snakeoil.ert", "--disable-monitoring"],
-        ),
     ):
-        ert.__main__.main()
+        run_case_metadata_job(ert_config_path, ["--sumo"])
 
         from_new_case = mock_uploader_interface.from_new_case
         from_new_case.assert_called_once()
