@@ -213,6 +213,39 @@ def test_builder_access_defaults(minimal_builder: ExportConfigBuilder) -> None:
     assert config.rep_include is False
 
 
+def test_builder_standard_result_uses_restricted_from_config(
+    minimal_builder: ExportConfigBuilder,
+) -> None:
+    """Standard results should respect restricted classification from config."""
+    mock_config = MagicMock()
+    mock_config.access.classification = Classification.restricted
+    config = (
+        minimal_builder.access(Classification.internal, rep_include=True)
+        .global_config(mock_config)
+        .standard_result(StandardResultName.structure_depth_surface)
+        .build()
+    )
+
+    assert config.classification == Classification.restricted
+
+
+def test_builder_standard_result_keeps_restricted_input(
+    minimal_builder: ExportConfigBuilder,
+) -> None:
+    """Keep restricted input classification when config is internal."""
+    mock_config = MagicMock()
+    mock_config.access.classification = Classification.internal
+
+    config = (
+        minimal_builder.access(Classification.restricted, rep_include=True)
+        .global_config(mock_config)
+        .standard_result(StandardResultName.structure_depth_surface)
+        .build()
+    )
+
+    assert config.classification == Classification.restricted
+
+
 def test_builder_table_config(minimal_builder: ExportConfigBuilder) -> None:
     """Table configuration is set correctly."""
     config = minimal_builder.table_config(
