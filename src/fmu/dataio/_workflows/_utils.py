@@ -1,7 +1,29 @@
+from __future__ import annotations
+
 import warnings
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from ert.runpaths import Runpaths as ErtRunpaths
+if TYPE_CHECKING:
+    from ert.runpaths import Runpaths as ErtRunpaths
+    from ert.storage import Ensemble as ErtEnsemble
+
+
+def _get_ensemble_name(
+    ensemble: ErtEnsemble,
+    run_paths: ErtRunpaths,
+    casepath: Path,
+) -> str:
+    """Determine the ensemble name from its run path.
+
+    Use the runpath directory name when it is nested under the case path. When no
+    ensemble directory is used and the runpath is directly under the case path,
+    default to ``"iter-0"``.
+    """
+    runpath = Path(
+        run_paths.get_paths(realizations=[0], iteration=ensemble.iteration)[0]
+    )
+    return str(runpath.name) if runpath.parent != casepath else "iter-0"
 
 
 def validate_casepath(casepath: Path) -> Path:
