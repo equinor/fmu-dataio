@@ -30,7 +30,7 @@ classifiers = [
 dynamic = ["version"]
 dependencies = [
     "PyYAML",
-    "fmu-datamodels==0.29.1",
+    "fmu-datamodels~=0.29.1",
     "fmu-settings>=0.34.0",
     "jsonschema",
     "numpy",
