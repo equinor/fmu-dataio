@@ -25,6 +25,7 @@ class PreSimulationConfig:
     casepath: Path
     global_config: GlobalConfiguration
     fmu_dir: ProjectFMUDirectory | None
+    disable_sumo: bool = False
 
     @property
     def casename(self) -> str:
@@ -36,6 +37,7 @@ class PreSimulationConfig:
         run_paths: ErtRunpaths,
         casepath: Path,
         fmu_dir: ProjectFMUDirectory | None,
+        disable_sumo: bool = False,
     ) -> Self:
         """Build the PRE_SIMULATION config from the Ert run paths and the case path.
 
@@ -52,4 +54,5 @@ class PreSimulationConfig:
             casepath=casepath,
             global_config=load_global_config(config_path),
             fmu_dir=fmu_dir,
+            disable_sumo=disable_sumo,
         )
