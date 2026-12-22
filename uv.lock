@@ -1655,7 +1655,7 @@ docs = [
 requires-dist = [
     { name = "coverage", marker = "extra == 'dev'", specifier = ">=4.1" },
     { name = "ert", marker = "extra == 'dev'", specifier = ">=22" },
-    { name = "fmu-datamodels", specifier = "==0.29.1" },
+    { name = "fmu-datamodels", specifier = "~=0.29.1" },
     { name = "fmu-settings", specifier = ">=0.34.0" },
     { name = "hypothesis", marker = "extra == 'dev'" },
     { name = "jsonschema" },

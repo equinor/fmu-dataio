@@ -29,9 +29,11 @@ def test_get_ert_observations_table_converts_large_string() -> None:
     ensemble = MagicMock()
     ensemble.experiment.observations.get.return_value = obs_df
 
-    with patch(
-        "fmu.dataio._workflows.case._observations._prepare_observations_dataframe",
-        return_value=obs_df,
+    with (
+        patch(
+            "fmu.dataio._workflows.case._observations._prepare_observations_dataframe",
+            return_value=obs_df,
+        ),
     ):
         table = get_ert_observations_table(ensemble, ObservationType.rft)
 

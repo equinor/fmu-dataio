@@ -30,7 +30,7 @@ classifiers = [
 dynamic = ["version"]
 dependencies = [
     "PyYAML",
-    "fmu-datamodels==0.29.1",
+    "fmu-datamodels~=0.29.1",
     "fmu-settings>=0.34.0",
     "jsonschema",
     "numpy",
@@ -88,6 +88,7 @@ docs = [
 [project.entry-points.ert]
 dataio_case_metadata = "fmu.dataio._workflows.case.main"
 dataio_copy_preprocessed = "fmu.dataio._workflows.copy_preprocessed"
+dataio_pre_sim = "fmu.dataio._workflows.fmu_pre_sim.main"
 
 [tool.setuptools_scm]
 write_to = "src/fmu/dataio/version.py"
