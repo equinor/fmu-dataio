@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
@@ -37,7 +38,6 @@ class PreSimulationConfig:
         run_paths: ErtRunpaths,
         casepath: Path,
         fmu_dir: ProjectFMUDirectory | None,
-        disable_sumo: bool = False,
     ) -> Self:
         """Build the PRE_SIMULATION config from the Ert run paths and the case path.
 
@@ -54,5 +54,5 @@ class PreSimulationConfig:
             casepath=casepath,
             global_config=load_global_config(config_path),
             fmu_dir=fmu_dir,
-            disable_sumo=disable_sumo,
+            disable_sumo=os.getenv("FMU_SUMO_NO_UPLOAD") == "1",
         )

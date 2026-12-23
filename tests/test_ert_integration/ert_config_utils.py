@@ -103,13 +103,11 @@ def add_create_case_workflow(
 
 def add_fmu_pre_sim_workflow(
     ert_config_path: Path,
-    extra_args: str = "",
 ) -> None:
-    workflow_args = f' "{extra_args}"' if extra_args else ""
     with open(ert_config_path, "a", encoding="utf-8") as f:
         f.write(
             "HOOK_WORKFLOW_JOB xhook_wf_fmu_pre_sim "
-            f"WF_FMU_PRE_SIMULATION{workflow_args} PRE_SIMULATION\n"
+            "WF_FMU_PRE_SIMULATION PRE_SIMULATION\n"
         )
 
 
@@ -291,18 +289,16 @@ def run_case_metadata_job(
     _run_workflow_job(ert_config_path, WfExportCaseMetadata(), args, with_ert_env)
 
 
-def run_fmu_pre_sim_job(
-    ert_config_path: Path, args: list[str], with_ert_env: bool = False
-) -> None:
+def run_fmu_pre_sim_job(ert_config_path: Path, with_ert_env: bool = False) -> None:
     """Runs the WF_FMU_PRE_SIMULATION job in this process, on the latest ensemble
     in the Ert storage."""
-    _run_workflow_job(ert_config_path, WfFmuPreSimulation(), args, with_ert_env)
+    _run_workflow_job(ert_config_path, WfFmuPreSimulation(), None, with_ert_env)
 
 
 def _run_workflow_job(
     ert_config_path: Path,
     workflow_job: WfExportCaseMetadata | WfFmuPreSimulation,
-    args: list[str],
+    args: list[str] | None,
     with_ert_env: bool,
 ) -> None:
     ert_config = ErtConfig.with_plugins(get_site_plugins()).from_file(
@@ -321,4 +317,8 @@ def _run_workflow_job(
             else {}
         )
         with patch.dict(os.environ, ert_env):
-            workflow_job.run(args, ensemble, Runpaths.from_config(ert_config))
+            run_paths = Runpaths.from_config(ert_config)
+            if isinstance(workflow_job, WfFmuPreSimulation):
+                workflow_job.run(ensemble, run_paths)
+            else:
+                workflow_job.run(args or [], ensemble, run_paths)
