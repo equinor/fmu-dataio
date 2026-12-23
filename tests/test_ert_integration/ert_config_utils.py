@@ -16,6 +16,7 @@ from ert.runpaths import Runpaths
 from ert.storage import open_storage
 
 from fmu.dataio._workflows.case.main import WfExportCaseMetadata
+from fmu.dataio._workflows.fmu_pre_sim.main import WfFmuPreSimulation
 
 if TYPE_CHECKING:
     from ert.run_models.event import WorkflowEvent
@@ -287,6 +288,23 @@ def run_case_metadata_job(
 ) -> None:
     """Runs the WF_CREATE_CASE_METADATA job in this process, on the latest ensemble
     in the Ert storage."""
+    _run_workflow_job(ert_config_path, WfExportCaseMetadata(), args, with_ert_env)
+
+
+def run_fmu_pre_sim_job(
+    ert_config_path: Path, args: list[str], with_ert_env: bool = False
+) -> None:
+    """Runs the WF_FMU_PRE_SIMULATION job in this process, on the latest ensemble
+    in the Ert storage."""
+    _run_workflow_job(ert_config_path, WfFmuPreSimulation(), args, with_ert_env)
+
+
+def _run_workflow_job(
+    ert_config_path: Path,
+    workflow_job: WfExportCaseMetadata | WfFmuPreSimulation,
+    args: list[str],
+    with_ert_env: bool,
+) -> None:
     ert_config = ErtConfig.with_plugins(get_site_plugins()).from_file(
         str(ert_config_path)
     )
@@ -303,4 +321,4 @@ def run_case_metadata_job(
             else {}
         )
         with patch.dict(os.environ, ert_env):
-            WfExportCaseMetadata().run(args, ensemble, Runpaths.from_config(ert_config))
+            workflow_job.run(args, ensemble, Runpaths.from_config(ert_config))
