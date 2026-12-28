@@ -6,7 +6,6 @@ config. Users should not configure it themselves.
 
 from __future__ import annotations
 
-import argparse
 import logging
 import shutil
 from pathlib import Path
@@ -50,8 +49,7 @@ logger.setLevel(logging.CRITICAL)
 
 DESCRIPTION = (
     "FMU ECOSYSTEM is responsible for adding this PRE_SIMULATION workflow to the Ert "
-    "config. Users should not configure it themselves. Pass --disable-sumo to create "
-    "case metadata locally without registering or uploading to Sumo."
+    "config. Users should not configure it themselves."
 )
 
 
@@ -281,12 +279,10 @@ class WfFmuPreSimulation(ert.ErtScript):
 
     def run(
         self,
-        workflow_args: list[str],
         ensemble: ErtEnsemble,
         run_paths: ErtRunpaths,
     ) -> None:
-        """Parse arguments and run the workflow."""
-        args = get_parser().parse_args(workflow_args)
+        """Run the workflow."""
 
         sumo_casepath = (
             run_paths.substitutions.substitute("<SUMO_CASEPATH>")
@@ -300,24 +296,10 @@ class WfFmuPreSimulation(ert.ErtScript):
         fmu_dir = _copy_fmu_directory(casepath)
 
         cfg = PreSimulationConfig.build_presim_config(
-            run_paths=run_paths,
-            casepath=casepath,
-            fmu_dir=fmu_dir,
-            disable_sumo=args.disable_sumo,
+            run_paths=run_paths, casepath=casepath, fmu_dir=fmu_dir
         )
 
         _run_workflow(ensemble, cfg)
-
-
-def get_parser() -> argparse.ArgumentParser:
-    """Construct the workflow argument parser."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--disable-sumo",
-        action="store_true",
-        help="Runs locally without registering or uploading case to Sumo.",
-    )
-    return parser
 
 
 @ert.plugin(name="fmu_dataio")
@@ -326,7 +308,6 @@ def ertscript_workflow(config: ert.WorkflowConfigs) -> None:
     config.add_workflow(
         WfFmuPreSimulation,
         "WF_FMU_PRE_SIMULATION",
-        parser=get_parser,
         description=DESCRIPTION,
         category="export",
     )
