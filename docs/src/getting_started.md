@@ -114,6 +114,15 @@ should see the workflow appear in the workflows dropdown, and when you run a
 case, you should see case metadata appear in
 `scratch/<field>/<casedir>/share/metadata/fmu_case.yml`.
 
+### Upload simulated responses after simulation
+
+The FMU Ecosystem runs `WF_FMU_POST_SIMULATION` after each ensemble simulation.
+It uploads summary and RFT observations and responses to the Sumo case registered
+by `WF_FMU_PRE_SIMULATION`. The ERT configuration must define `<SUMO_CASEPATH>`.
+Do not configure or run either workflow manually.
+
+Observations and responses are separate tables linked by `observation_id`.
+Observations are uploaded even when their response configuration is unavailable.
 
 ## 3. Include a data export job
 

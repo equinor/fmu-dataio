@@ -1,13 +1,20 @@
 from __future__ import annotations
 
+import sys
+
 import ert
+import pytest
 from ert.plugins.plugin_manager import ErtPluginManager
 from packaging.version import Version
 
-import fmu.dataio._workflows.jobs
-from fmu.dataio._workflows import copy_preprocessed
-from fmu.dataio._workflows.case import main as create_case_metadata
-from fmu.dataio._workflows.fmu_pre_sim import main as fmu_pre_sim
+if sys.version_info[:2] == (3, 11):
+    pytest.skip("Post-simulation requires newer ERT", allow_module_level=True)
+
+import fmu.dataio._workflows.jobs  # noqa: E402
+from fmu.dataio._workflows import copy_preprocessed  # noqa: E402
+from fmu.dataio._workflows.case import main as create_case_metadata  # noqa: E402
+from fmu.dataio._workflows.fmu_post_sim import main as fmu_post_sim  # noqa: E402
+from fmu.dataio._workflows.fmu_pre_sim import main as fmu_pre_sim  # noqa: E402
 
 
 def test_hook_implementations() -> None:
@@ -17,6 +24,7 @@ def test_hook_implementations() -> None:
             create_case_metadata,
             fmu_pre_sim,
             copy_preprocessed,
+            fmu_post_sim,
         ]
     )
 
@@ -31,6 +39,7 @@ def test_hook_implementations() -> None:
         "WF_CREATE_CASE_METADATA",
         "WF_COPY_PREPROCESSED_DATAIO",
         "WF_FMU_PRE_SIMULATION",
+        "WF_FMU_POST_SIMULATION",
     }
     installable_workflow_jobs = plugin_manager.get_ertscript_workflows().get_workflows()
     for wf_name, _ in installable_workflow_jobs.items():
@@ -46,6 +55,7 @@ def test_hook_implementations_docs() -> None:
             create_case_metadata,
             fmu_pre_sim,
             copy_preprocessed,
+            fmu_post_sim,
         ]
     )
 
